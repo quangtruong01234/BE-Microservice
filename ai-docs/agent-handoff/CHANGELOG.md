@@ -6,6 +6,45 @@
 
 ## Completed Milestones
 
+- **ADMIN-ORDERS-PERF-01 — admin and seller order lists fixed on the 50k-order
+  load dataset; the seller list now pages newest first (2026-11-28). Release
+  class A, orders (nodeA) only, 1 index-only migration.** Measured on the local
+  Docker MySQL against `http://127.0.0.1:3000`. Use 127.0.0.1, not
+  `localhost`: Windows' IPv6 fallback adds ~210ms per request.
+  - **Admin list** `GET /api/order/admin/orders`: 195ms → ~22ms on page 1, and
+    the orders TCP leg went from ~176ms to ~13ms. There were two causes:
+    - `findAndCount({ relations: ["items"], skip, take })` made TypeORM page
+      through a DISTINCT join and count with COUNT(DISTINCT) over
+      `order_items`. Items are now loaded by a separate
+      `attachOrderItems()` (one `IN` query), after the page is cut.
+    - `orders` had no index that leads with `created_at`, so the
+      unfiltered `ORDER BY created_at DESC` was a full scan plus a
+      filesort. The new `idx_orders_created_at_id (created_at, id)` turns it
+      into a backward index scan.
+    - Residual: deep pages (page 500, OFFSET ~10k) still take ~100ms, because
+      the optimizer prefers a scan there. Accepted for an admin console.
+  - **Seller list** `GET /api/order/seller`: had the same join pattern. Items
+    are attached after paging too, and it now sorts by `createdAt DESC,
+    id DESC`.
+    - Correctness bug: before this change it had **no ORDER BY at all**, so
+      page 1 mixed dates from July to November and rows could repeat or
+      vanish between pages.
+    - It is ~75ms for a seller with 1,569 products and 2,536 orders. ~37ms of
+      that is SQL; the rest is the product-ids TCP leg and enrichment.
+      Filtering by `orders.seller_id` would be faster, but it changes the
+      filter's meaning and was not done.
+  - Investigated, not a code problem:
+    - `GET /api/products/trending` takes 1.2–1.4s cold. Its inventory leg is
+      network RTT to Aiven dev PG (~133ms per query, ~4s TLS connect) and the
+      SQL executes in 0.1ms. Cached responses take 5ms.
+    - `GET /api/order/admin/analytics` takes ~140ms. That is 3 indexed
+      aggregations over ~16k orders in the 30-day window, roughly 30x prod
+      volume, so no change.
+  - Tests: 3 new unit tests in `orders.service.spec.ts`. Two fail on the old
+    code. The orders suite is 212/212; tsc, eslint and `check:conventions`
+    are clean. The migration dry-run is green, it is applied locally, and a
+    re-run is a no-op.
+
 - **PROD-METRICS-01 — real production traffic numbers from Grafana in
   METRICS.md and the README (2026-10-08). Release class A, docs + a read-only
   script, no service code.**

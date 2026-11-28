@@ -89,6 +89,11 @@ User ask 2026-10-08:
   numbers from Grafana are in `docs/METRICS.md` §Production traffic and
   summarised in `README.md` §Deployment (`npm run metrics:prod`).
 
+User ask 2026-11-28 (load dataset on the local MySQL):
+
+- [x] **ADMIN-ORDERS-PERF-01** → **DONE 2026-11-28** (local, not pushed), see
+  CHANGELOG. Class A; 1 index-only migration (§Prod-owed).
+
 ### Prod-owed
 
 - [ ] **VNPAY-TMN-71-01 — VNPay sandbox rejects our terminal (code 71), user
@@ -127,7 +132,11 @@ User ask 2026-10-08:
   4. Cancel the test order. Then delete the `?token=` query branch in
      `apps/gateway/src/ghn/ghn-webhook.controller.ts` and close OQ-2.
   Do NOT place the order without asking first: it is a real prod order row.
-- No migration owed. `nodeA-20261005-001-add-notifications-user-index` was applied
+- [ ] **Migration owed on the next deploy:**
+  `nodeA-20261128-001-add-orders-created-at-index` (ADMIN-ORDERS-PERF-01,
+  index-only, applied locally). The CD migrate step applies it; then confirm
+  `db:migrate:status` on the box shows it `[applied]`.
+- Earlier migrations: `nodeA-20261005-001-add-notifications-user-index` was applied
   by the CD migrate step on 2026-10-05 (Deploy run 37301536206). The six nodeA
   migrations from 2026-09-28..2026-10-02 (export
   jobs, checkout voucher columns, notification product_public_id, order status

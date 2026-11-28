@@ -425,6 +425,16 @@
   service under `synchronize:true` creates identical indexes and the migration
   then no-ops — a watch-mode `start:nodeA` did exactly that on DEV before the
   migration ran.
+- **`nodeA-20261128-001-add-orders-created-at-index`** — ADMIN-ORDERS-PERF-01:
+  `idx_orders_created_at_id (created_at, id)` for the unfiltered admin order
+  list (`ORDER BY created_at DESC, id DESC`). Before it, the only created_at
+  index led with `status`, so page 1 was a full scan + filesort (~40ms SQL at
+  50k orders, linear in the table). Index-only, guarded, online DDL.
+  **`[applied]` on the local Docker MySQL 2026-11-28. Prod-owed**: the CD
+  migrate step applies it on the next deploy, and order vs code does not
+  matter (no query needs it to be correct). The entity declares the same
+  name in `@Index`. Deep pages (OFFSET ~10k) still filesort: the optimizer
+  prefers a scan there, which is accepted for an admin console.
 
 ### Pre-cutoff applied-migration history (fresh-DB reference only)
 
