@@ -1,0 +1,35 @@
+# Local development MySQL for nodeA (replaces the Aiven DEV MySQL service).
+# nodeB keeps its Aiven PostgreSQL. Kept apart from docker-compose.yml so it
+# starts without the RabbitMQ env:
+#   docker compose -f docker-compose.db.yml up -d
+# Bootstrap an empty volume with database/prod-baseline-20260717/nodeA-mysql-baseline.sql,
+# then `npm run db:migrate:nodeA`. Never point production at this container.
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: trybuy-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${LOCAL_MYSQL_PASSWORD:-trybuy_local}
+      MYSQL_DATABASE: ${LOCAL_MYSQL_DATABASE:-trybuy}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    ports:
+      - "127.0.0.1:${LOCAL_MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD --silent",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  mysql-data:

@@ -459,6 +459,18 @@ caused PROD-PAY-01). A fresh bootstrap must BOTH fill `local/node{A,B}/.env` fro
 the `.env.example` templates (then `pm2 restart ... --env production`) and run
 the seed script.
 
+**Local dev DB + perf-test load data (2026-11-28).** Aiven deleted the free DEV
+MySQL for inactivity, so local nodeA runs on `docker compose -f
+docker-compose.db.yml up -d` (`trybuy-mysql`, bootstrapped from
+`database/prod-baseline-20260717/nodeA-mysql-baseline.sql` + `npm run
+db:migrate:nodeA`); nodeB stays on the DEV Aiven PostgreSQL. For query/index
+work at realistic volume, `node scripts/seed/seed-load-data.mjs` bulk-inserts
+10k products / 50k orders / 20k reviews (users `load.*`, skus `LOAD-%`, PG
+`inventory_v2` rows too) straight into the DB in ~15s, bypassing the API so no
+embeds, mail, notifications or outbox rows fire; `--purge` removes exactly that
+set. Local-only by its guards. A local run measures query plans and before/after
+deltas, never capacity (SCALE-06 gate rule in `scripts/load/baseline.mjs`).
+
 ## GHN shipping reference
 
 - **Env** (`local/nodeA/.env`): `GHN_API_URL=https://dev-online-gateway.ghn.vn/shiip/public-api`,
