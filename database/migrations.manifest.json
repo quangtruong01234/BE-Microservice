@@ -205,6 +205,16 @@
       "enabled": true
     },
     {
+      "id": "nodeA-20261128-001-add-orders-created-at-index",
+      "target": "nodeA",
+      "dialect": "mysql",
+      "file": "database/migrations/nodeA/20261128-001-add-orders-created-at-index.sql",
+      "category": "schema",
+      "destructive": false,
+      "manualOnly": false,
+      "enabled": true
+    },
+    {
       "id": "nodeB-20261007-001-add-rag-tables",
       "target": "nodeB",
       "dialect": "postgres",

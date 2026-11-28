@@ -39,6 +39,7 @@ void ORDER_STATUS_VALUES_ARE_COMPLETE;
 @Index("idx_orders_user_id", ["userId"])
 @Index("idx_orders_seller_id", ["sellerId"])
 @Index("idx_orders_status_created_at", ["status", "createdAt"])
+@Index("idx_orders_created_at_id", ["createdAt", "id"])
 @Index("idx_orders_ghn_order_code", ["ghnOrderCode"])
 export class Order {
   @PrimaryGeneratedColumn("increment")
