@@ -3137,6 +3137,78 @@ describe("OrdersService LIST-SEARCH-01 — server-side list search", () => {
   });
 });
 
+describe("OrdersService admin/seller order lists — items attached after paging", () => {
+  let orderRepo: RepositoryMock<Order>;
+  let orderItemRepo: RepositoryMock<OrderItem>;
+  let service: OrdersService;
+
+  const firstOrder = { id: 7 } as Order;
+  const secondOrder = { id: 9 } as Order;
+  const orderItems = [
+    { id: 1, orderId: 7 },
+    { id: 2, orderId: 7 },
+  ] as OrderItem[];
+
+  beforeEach(() => {
+    orderRepo = createRepositoryMock<Order>();
+    orderItemRepo = createRepositoryMock<OrderItem>();
+    orderItemRepo.find.mockResolvedValue(orderItems);
+    service = new OrdersService(
+      null,
+      {} as HttpService,
+      {} as ClientProxy,
+      {} as ClientProxy,
+      { send: jest.fn().mockReturnValue(of([5, 6])) } as unknown as ClientProxy,
+      orderRepo.asRepository(),
+      orderItemRepo.asRepository(),
+      createOutboxRepository().repository,
+      {} as Repository<ShippingHistory>,
+      createRepositoryMock<OrderReturnRequest>().asRepository(),
+      createRepositoryMock<Voucher>().asRepository(),
+      {} as Repository<VoucherRedemption>,
+      {} as GhnService,
+      {} as CachedService,
+      createRepositoryMock<OrderStatusHistory>().asRepository(),
+    );
+  });
+
+  it("pages admin orders without the items join, newest first, then attaches items", async () => {
+    orderRepo.findAndCount.mockResolvedValue([[firstOrder, secondOrder], 2]);
+
+    const page = await service.getAllOrders(1, 20);
+
+    const [options] = orderRepo.findAndCount.mock.calls[0] as [
+      Record<string, unknown>,
+    ];
+    expect(options).not.toHaveProperty("relations");
+    expect(options.order).toEqual({ createdAt: "DESC", id: "DESC" });
+    expect(orderItemRepo.find).toHaveBeenCalledTimes(1);
+    expect(
+      page.data.map((order) => order.items.map((item) => item.id)),
+    ).toEqual([[1, 2], []]);
+    expect(page.total).toBe(2);
+  });
+
+  it("orders seller orders newest first without joining items", async () => {
+    const qb = orderRepo.createQueryBuilder() as Record<string, jest.Mock>;
+    qb.getManyAndCount.mockResolvedValue([[firstOrder, secondOrder], 2]);
+
+    const page = await service.getOrdersBySeller(3, 1, 20);
+
+    expect(qb.leftJoinAndSelect).not.toHaveBeenCalled();
+    expect(qb.orderBy).toHaveBeenCalledWith("order.createdAt", "DESC");
+    expect(qb.addOrderBy).toHaveBeenCalledWith("order.id", "DESC");
+    expect(page.data[0].items).toHaveLength(2);
+    expect(page.data[1].items).toEqual([]);
+  });
+
+  it("skips the items query for an empty page", async () => {
+    await service.getAllOrders(1, 20);
+
+    expect(orderItemRepo.find).not.toHaveBeenCalled();
+  });
+});
+
 describe("OrdersService.findVerifiedPurchasers (REVIEW-VERIFIED-01)", () => {
   const createService = (): {
     service: OrdersService;
